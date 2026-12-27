@@ -1,84 +1,89 @@
-
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useOvullaStore } from '../../context/OvullaStore';
+import { MODE_LABELS } from '../../types/ovulla';
+import type { EdukasiBidanRecord, StatusCatatanBidan } from '../../types/ovulla';
 import {
-  ACTIVE_BIDAN_ID,
-  EDUKASI_BIDAN_DATA,
-  USERS_DATA,
-} from '../data/mockData';
-import type { EdukasiBidanRecord } from '../types/ovulla';
+  computeCycleSummary,
+  formatIntervalLabel,
+  formatIsoToLabel,
+  toIsoDate,
+} from '../../utils/cycleHelpers';
 
-const patientOptions = USERS_DATA.map((u) => u.nama);
+interface CatatanBidanProps {
+  preselectedUserId?: string | null;
+  onClearPreselect?: () => void;
+}
 
-export default function SaranEdukasi() {
-  const [educations, setEducations] = useState<EdukasiBidanRecord[]>(
-    EDUKASI_BIDAN_DATA
-  );
+export default function SaranEdukasi({
+  preselectedUserId,
+  onClearPreselect,
+}: CatatanBidanProps) {
+  const {
+    users,
+    hasilScreening,
+    edukasi: notes,
+    session,
+    saveEdukasi,
+    deleteEdukasi,
+  } = useOvullaStore();
+
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    user_id: string;
+    judul: string;
+    kategori: string;
+    tindak_lanjut: string;
+    ref_screening_id: string;
+    status: StatusCatatanBidan;
+    isi: string;
+  }>({
+    user_id: '',
     judul: '',
     kategori: 'Siklus Menstruasi',
-    pasien_nama: '',
+    tindak_lanjut: 'Pantau Siklus',
+    ref_screening_id: '',
+    status: 'Aktif',
     isi: '',
   });
 
-  const filteredEducations = educations.filter((item) =>
-    `${item.judul} ${item.pasien_nama} ${item.kategori}`
+  useEffect(() => {
+    if (preselectedUserId) {
+      setEditingId(null);
+      setFormData({
+        user_id: preselectedUserId,
+        judul: '',
+        kategori: 'Siklus Menstruasi',
+        tindak_lanjut: 'Pantau Siklus',
+        ref_screening_id: '',
+        status: 'Aktif',
+        isi: '',
+      });
+      setShowForm(true);
+      onClearPreselect?.();
+    }
+  }, [preselectedUserId, onClearPreselect]);
+
+  const selectedUser = users.find((u) => u.id === formData.user_id) ?? null;
+  const userScreenings = selectedUser
+    ? hasilScreening.filter((s) => s.user_id === selectedUser.id)
+    : [];
+
+  const filtered = notes.filter((item) =>
+    `${item.judul} ${item.pasien_nama} ${item.kategori} ${item.tindak_lanjut}`
       .toLowerCase()
       .includes(search.toLowerCase())
   );
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    const selectedUser = USERS_DATA.find(
-      (u) => u.nama === formData.pasien_nama
-    );
-    const now = new Date();
-    const todayIso = now.toISOString().slice(0, 10);
-    const todayLabel = now.toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-
-    if (editingId !== null) {
-      setEducations((prev) =>
-        prev.map((item) =>
-          item.id === editingId
-            ? {
-                ...item,
-                ...formData,
-                user_id: selectedUser?.id ?? item.user_id,
-                tanggal_iso: todayIso,
-                tanggal_label: todayLabel,
-              }
-            : item
-        )
-      );
-    } else {
-      const newEducation: EdukasiBidanRecord = {
-        id: `edu-${Date.now()}`,
-        user_id: selectedUser?.id ?? '',
-        bidan_id: ACTIVE_BIDAN_ID,
-        ...formData,
-        tanggal_iso: todayIso,
-        tanggal_label: todayLabel,
-      };
-
-      setEducations((prev) => [newEducation, ...prev]);
-    }
-
-    resetForm();
-  };
-
   const resetForm = () => {
     setFormData({
+      user_id: '',
       judul: '',
       kategori: 'Siklus Menstruasi',
-      pasien_nama: '',
+      tindak_lanjut: 'Pantau Siklus',
+      ref_screening_id: '',
+      status: 'Aktif',
       isi: '',
     });
     setEditingId(null);
@@ -87,478 +92,205 @@ export default function SaranEdukasi() {
 
   const handleEdit = (item: EdukasiBidanRecord) => {
     setFormData({
+      user_id: item.user_id,
       judul: item.judul,
       kategori: item.kategori,
-      pasien_nama: item.pasien_nama,
+      tindak_lanjut: item.tindak_lanjut,
+      ref_screening_id: item.ref_screening_id ?? '',
+      status: item.status,
       isi: item.isi,
     });
     setEditingId(item.id);
     setShowForm(true);
   };
 
-  const handleDelete = (id: string) => {
-    if (window.confirm('Apakah Anda yakin ingin menghapus edukasi ini?')) {
-      setEducations((prev) => prev.filter((item) => item.id !== id));
-    }
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedUser || !formData.judul.trim() || !formData.isi.trim()) return;
+    const todayIso = toIsoDate(new Date());
+
+    saveEdukasi(
+      {
+        user_id: selectedUser.id,
+        pasien_nama: selectedUser.nama,
+        bidan_id: session?.bidanId ?? 'bdn-001',
+        nama_bidan: session?.nama ?? 'Bidan Mitra',
+        judul: formData.judul.trim(),
+        kategori: formData.kategori,
+        tindak_lanjut: formData.tindak_lanjut,
+        ref_screening_id: formData.ref_screening_id || null,
+        status: formData.status,
+        dibaca_user: false,
+        isi: formData.isi.trim(),
+        tanggal_iso: todayIso,
+        tanggal_label: formatIsoToLabel(todayIso),
+      },
+      editingId
+    );
+    resetForm();
   };
 
   return (
-    <div style={styles.container}>
-      {/* Header */}
+    <div style={{ width: '100%', maxWidth: 1080 }}>
       <div style={styles.header}>
         <div>
-          <h1 style={styles.title}>Saran & Edukasi</h1>
+          <h1 style={styles.title}>Catatan Bidan (Saran &amp; Edukasi)</h1>
           <p style={styles.subtitle}>
-            Berikan informasi dan edukasi kesehatan reproduksi kepada pasien.
+            Tulis arahan &amp; tindak lanjut untuk pasien berdasarkan siklus, KB aktif, dan hasil screening — tampil di menu <b>Catatan Bidan</b> pada APK pasien.
           </p>
         </div>
-
-        <button
-          style={styles.addButton}
-          onClick={() => {
-            resetForm();
-            setShowForm(true);
-          }}
-        >
-          + Tambah Edukasi
+        <button style={styles.primaryBtn} onClick={() => { resetForm(); setShowForm(true); }}>
+          + Tulis Catatan Bidan
         </button>
       </div>
 
-      {/* Summary */}
-      <div style={styles.summaryGrid}>
-        <div style={styles.summaryCard}>
-          <span style={styles.summaryLabel}>Total Edukasi</span>
-          <h2 style={styles.summaryValue}>{educations.length}</h2>
-        </div>
-
-        <div style={styles.summaryCard}>
-          <span style={styles.summaryLabel}>Kategori Edukasi</span>
-          <h2 style={styles.summaryValue}>4</h2>
-        </div>
-
-        <div style={styles.summaryCard}>
-          <span style={styles.summaryLabel}>Pasien Teredukasi</span>
-          <h2 style={styles.summaryValue}>
-            {new Set(educations.map((item) => item.pasien_nama)).size}
-          </h2>
-        </div>
-      </div>
-
-      {/* Education List */}
-      <div style={styles.contentCard}>
-        <div style={styles.contentHeader}>
-          <div>
-            <h2 style={styles.sectionTitle}>Daftar Edukasi</h2>
-            <p style={styles.sectionSubtitle}>
-              Daftar saran dan edukasi yang telah diberikan kepada pasien.
-            </p>
-          </div>
-        </div>
-
-        <div style={styles.searchBox}>
-          <span>🔍</span>
-          <input
-            type="text"
-            placeholder="Cari judul, kategori, atau nama pasien..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={styles.searchInput}
-          />
-        </div>
-
-        <div style={styles.educationList}>
-          {filteredEducations.length > 0 ? (
-            filteredEducations.map((item) => (
-              <div key={item.id} style={styles.educationItem}>
-                <div style={styles.educationIcon}>📚</div>
-
-                <div style={styles.educationContent}>
-                  <div style={styles.educationTop}>
-                    <span style={styles.categoryBadge}>{item.kategori}</span>
-                    <span style={styles.date}>{item.tanggal_label}</span>
-                  </div>
-
-                  <h3 style={styles.educationTitle}>{item.judul}</h3>
-
-                  <p style={styles.educationDescription}>
-                    {item.isi}
-                  </p>
-
-                  <p style={styles.patient}>
-                    👤 Pasien: <strong>{item.pasien_nama}</strong>
-                  </p>
-                </div>
-
-                <div style={styles.actionButtons}>
-                  <button
-                    onClick={() => handleEdit(item)}
-                    style={styles.editButton}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(item.id)}
-                    style={styles.deleteButton}
-                  >
-                    Hapus
-                  </button>
-                </div>
-              </div>
-            ))
-          ) : (
-            <div style={styles.empty}>
-              Belum ada edukasi yang sesuai dengan pencarian.
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Form Modal */}
       {showForm && (
-        <div style={styles.overlay} onClick={resetForm}>
-          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
-            <div style={styles.modalHeader}>
-              <div>
-                <h2 style={styles.modalTitle}>
-                  {editingId !== null ? 'Edit Edukasi' : 'Tambah Edukasi'}
-                </h2>
-                <p style={styles.modalSubtitle}>
-                  Lengkapi informasi edukasi untuk pasien.
-                </p>
-              </div>
+        <form onSubmit={handleSubmit} style={styles.formCard}>
+          <h3 style={{ margin: '0 0 10px', color: '#011837' }}>
+            {editingId ? 'Edit Catatan Bidan' : 'Tulis Catatan Baru'}
+          </h3>
 
-              <button onClick={resetForm} style={styles.closeButton}>
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit}>
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Judul Edukasi</label>
-                <input
-                  required
-                  type="text"
-                  placeholder="Masukkan judul edukasi"
-                  value={formData.judul}
-                  onChange={(e) =>
-                    setFormData({ ...formData, judul: e.target.value })
-                  }
-                  style={styles.input}
-                />
-              </div>
-
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Kategori</label>
-                <select
-                  value={formData.kategori}
-                  onChange={(e) =>
-                    setFormData({ ...formData, kategori: e.target.value })
-                  }
-                  style={styles.input}
-                >
-                  <option>Siklus Menstruasi</option>
-                  <option>Kesehatan Reproduksi</option>
-                  <option>Masa Subur</option>
-                  <option>Perencanaan Kehamilan</option>
-                </select>
-              </div>
-
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Pilih Pasien</label>
-                <select
-                  required
-                  value={formData.pasien_nama}
-                  onChange={(e) =>
-                    setFormData({ ...formData, pasien_nama: e.target.value })
-                  }
-                  style={styles.input}
-                >
-                  <option value="">Pilih pasien</option>
-                  {patientOptions.map((patient) => (
-                    <option key={patient} value={patient}>
-                      {patient}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Isi Saran / Edukasi</label>
-                <textarea
-                  required
-                  rows={5}
-                  placeholder="Tuliskan saran atau edukasi untuk pasien..."
-                  value={formData.isi}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      isi: e.target.value,
-                    })
-                  }
-                  style={styles.textarea}
-                />
-              </div>
-
-              <div style={styles.formActions}>
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  style={styles.cancelButton}
-                >
-                  Batal
-                </button>
-                <button type="submit" style={styles.saveButton}>
-                  {editingId !== null ? 'Simpan Perubahan' : 'Simpan Edukasi'}
-                </button>
-              </div>
-            </form>
+          <div style={styles.grid}>
+            <select
+              required
+              value={formData.user_id}
+              onChange={(e) => setFormData({ ...formData, user_id: e.target.value, ref_screening_id: '' })}
+              style={styles.input}
+            >
+              <option value="">Pilih pasien</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>{u.nama} ({MODE_LABELS[u.mode_aktif]})</option>
+              ))}
+            </select>
+            <select value={formData.kategori} onChange={(e) => setFormData({ ...formData, kategori: e.target.value })} style={styles.input}>
+              <option>Siklus Menstruasi</option>
+              <option>Screening PCOS</option>
+              <option>Kesuburan &amp; Promil</option>
+              <option>Kontrasepsi (KB)</option>
+              <option>Kesehatan Reproduksi</option>
+            </select>
+            <select value={formData.tindak_lanjut} onChange={(e) => setFormData({ ...formData, tindak_lanjut: e.target.value })} style={styles.input}>
+              <option>Pantau Siklus</option>
+              <option>Lanjutkan KB</option>
+              <option>Jadwal Kontrol Ulang</option>
+              <option>Rujuk Sp.OG / USG</option>
+              <option>Perbaiki Pola Hidup</option>
+            </select>
+            <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value as StatusCatatanBidan })} style={styles.input}>
+              <option value="Aktif">Aktif</option>
+              <option value="Perlu Follow-up">Perlu Follow-up</option>
+              <option value="Selesai">Selesai</option>
+            </select>
           </div>
-        </div>
+
+          {selectedUser && (() => {
+            const cyc = computeCycleSummary(selectedUser);
+            return (
+              <div style={styles.contextCard}>
+                <div style={{ fontWeight: 800, fontSize: 12.5, color: '#011837', marginBottom: 4 }}>
+                  Data Otomatis Pasien (Tidak Perlu Tanya Ulang)
+                </div>
+                <div style={{ fontSize: 12.5, color: '#334155' }}>
+                  <strong>Siklus:</strong> Hari ke-{cyc.cycleDay} ({cyc.fase}) · {selectedUser.panjang_siklus} hr / haid {selectedUser.durasi_haid} hr ({selectedUser.pola_siklus})
+                </div>
+                {selectedUser.kb_plan && (
+                  <div style={{ fontSize: 12.5, color: '#334155', marginTop: 2 }}>
+                    <strong>KB Aktif:</strong> {selectedUser.kb_plan.metode_kb} ({formatIntervalLabel(selectedUser.kb_plan.interval_hari)}) · Mulai {selectedUser.kb_plan.tanggal_mulai}
+                  </div>
+                )}
+                {userScreenings.length > 0 && (
+                  <div style={{ marginTop: 6 }}>
+                    <select
+                      value={formData.ref_screening_id}
+                      onChange={(e) => setFormData({ ...formData, ref_screening_id: e.target.value })}
+                      style={styles.input}
+                    >
+                      <option value="">Tautkan ke hasil screening (opsional)</option>
+                      {userScreenings.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          [{s.jenis.toUpperCase()}] {s.label} — Skor {s.skor}/{s.skor_maks} ({s.tanggal_label})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          <input required placeholder="Judul catatan (mis: Tindak lanjut siklus 34 hari)" value={formData.judul} onChange={(e) => setFormData({ ...formData, judul: e.target.value })} style={{ ...styles.input, marginTop: 10 }} />
+          <textarea required rows={4} placeholder="Isi catatan / arahan bidan setelah melihat data siklus & screening pasien..." value={formData.isi} onChange={(e) => setFormData({ ...formData, isi: e.target.value })} style={{ ...styles.input, marginTop: 10, resize: 'vertical' }} />
+
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
+            <button type="button" style={styles.btnSecondary} onClick={resetForm}>Batal</button>
+            <button type="submit" style={styles.primaryBtn}>{editingId ? 'Simpan Perubahan' : 'Kirim Catatan'}</button>
+          </div>
+        </form>
       )}
+
+      <div style={styles.contentCard}>
+        <input
+          placeholder="Cari judul, kategori, tindak lanjut, atau nama pasien..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ ...styles.input, marginBottom: 16 }}
+        />
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {filtered.map((item) => (
+            <div key={item.id} style={styles.noteItem}>
+              <div style={{ flex: 1, minWidth: 240 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={styles.badgePink}>{item.kategori}</span>
+                  <span style={styles.badgeNavy}>{item.tindak_lanjut}</span>
+                  <span style={{
+                    ...styles.badgePink,
+                    backgroundColor: item.status === 'Perlu Follow-up' ? '#fef3c7' : item.status === 'Selesai' ? '#dcfce7' : '#e0f2fe',
+                    color: item.status === 'Perlu Follow-up' ? '#b45309' : item.status === 'Selesai' ? '#15803d' : '#0369a1',
+                  }}>
+                    {item.status}
+                  </span>
+                  <span style={{ fontSize: 12, color: '#94a3b8' }}>{item.tanggal_label}</span>
+                </div>
+                <h3 style={{ margin: '6px 0', fontSize: 16, color: '#011837' }}>{item.judul}</h3>
+                <p style={{ margin: 0, fontSize: 13.5, color: '#475569', lineHeight: 1.65 }}>{item.isi}</p>
+                <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 8 }}>
+                  Untuk pasien: <strong style={{ color: '#011837' }}>{item.pasien_nama}</strong>
+                  {item.ref_screening_id && ' · Terkait hasil screening'}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button style={styles.btnSecondary} onClick={() => handleEdit(item)}>Edit</button>
+                <button
+                  style={styles.btnDelete}
+                  onClick={() => {
+                    if (window.confirm(`Hapus catatan "${item.judul}"?`)) deleteEdukasi(item.id);
+                  }}
+                >
+                  Hapus
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  container: { width: '100%' },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 15,
-    marginBottom: 28,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: 800,
-    color: '#131d32',
-    margin: 0,
-  },
-  subtitle: { fontSize: 14, color: '#7b8494', marginTop: 8 },
-  addButton: {
-    backgroundColor: '#dc2e68',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: 9,
-    padding: '12px 18px',
-    fontSize: 13,
-    fontWeight: 700,
-    cursor: 'pointer',
-  },
-  summaryGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-    gap: 18,
-    marginBottom: 25,
-  },
-  summaryCard: {
-    backgroundColor: '#ffffff',
-    padding: '20px 22px',
-    borderRadius: 13,
-    border: '1px solid #fce7ed',
-    boxShadow: '0 3px 12px rgba(19,29,50,0.04)',
-  },
-  summaryLabel: { color: '#64748b', fontSize: 13 },
-  summaryValue: {
-    color: '#131d32',
-    fontSize: 28,
-    fontWeight: 800,
-    margin: '12px 0 0',
-  },
-  contentCard: {
-    backgroundColor: '#ffffff',
-    padding: 24,
-    borderRadius: 14,
-    border: '1px solid #fce7ed',
-    boxShadow: '0 3px 12px rgba(19,29,50,0.04)',
-  },
-  contentHeader: { marginBottom: 20 },
-  sectionTitle: {
-    fontSize: 17,
-    color: '#131d32',
-    fontWeight: 750,
-    margin: 0,
-  },
-  sectionSubtitle: { color: '#94a3b8', fontSize: 12, marginTop: 7 },
-  searchBox: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 10,
-    border: '1px solid #e2e8f0',
-    borderRadius: 9,
-    padding: '0 13px',
-    marginBottom: 20,
-  },
-  searchInput: {
-    border: 'none',
-    outline: 'none',
-    padding: '12px 0',
-    width: '100%',
-    fontSize: 13,
-  },
-  educationList: { display: 'flex', flexDirection: 'column', gap: 15 },
-  educationItem: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: 16,
-    padding: 18,
-    border: '1px solid #f1f5f9',
-    borderRadius: 12,
-    flexWrap: 'wrap',
-  },
-  educationIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 11,
-    backgroundColor: '#fff0f4',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: 20,
-    flexShrink: 0,
-  },
-  educationContent: { flex: 1, minWidth: 200 },
-  educationTop: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  categoryBadge: {
-    backgroundColor: '#fff0f4',
-    color: '#dc2e68',
-    padding: '5px 10px',
-    borderRadius: 20,
-    fontSize: 11,
-    fontWeight: 700,
-  },
-  date: { color: '#94a3b8', fontSize: 11 },
-  educationTitle: {
-    color: '#131d32',
-    fontSize: 15,
-    fontWeight: 750,
-    margin: '13px 0 7px',
-  },
-  educationDescription: {
-    color: '#64748b',
-    fontSize: 12,
-    lineHeight: 1.7,
-    margin: 0,
-  },
-  patient: { color: '#64748b', fontSize: 12, marginTop: 12 },
-  actionButtons: { display: 'flex', gap: 7 },
-  editButton: {
-    border: 'none',
-    backgroundColor: '#fff0f4',
-    color: '#dc2e68',
-    borderRadius: 7,
-    padding: '8px 12px',
-    fontSize: 11,
-    fontWeight: 700,
-    cursor: 'pointer',
-  },
-  deleteButton: {
-    border: 'none',
-    backgroundColor: '#fef2f2',
-    color: '#dc2626',
-    borderRadius: 7,
-    padding: '8px 12px',
-    fontSize: 11,
-    fontWeight: 700,
-    cursor: 'pointer',
-  },
-  empty: {
-    textAlign: 'center',
-    color: '#94a3b8',
-    padding: 35,
-    fontSize: 13,
-  },
-  overlay: {
-    position: 'fixed',
-    inset: 0,
-    backgroundColor: 'rgba(19,29,50,0.55)',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-    zIndex: 1000,
-  },
-  modal: {
-    backgroundColor: '#ffffff',
-    width: '100%',
-    maxWidth: 530,
-    maxHeight: '90vh',
-    overflowY: 'auto',
-    borderRadius: 15,
-    padding: 25,
-    boxShadow: '0 15px 40px rgba(0,0,0,0.15)',
-  },
-  modalHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 25,
-  },
-  modalTitle: { color: '#131d32', fontSize: 19, margin: 0 },
-  modalSubtitle: { color: '#94a3b8', fontSize: 12, marginTop: 7 },
-  closeButton: {
-    border: 'none',
-    backgroundColor: '#fff0f4',
-    color: '#dc2e68',
-    borderRadius: 8,
-    width: 32,
-    height: 32,
-    cursor: 'pointer',
-  },
-  formGroup: { display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 17 },
-  label: { color: '#334155', fontSize: 12, fontWeight: 700 },
-  input: {
-    width: '100%',
-    boxSizing: 'border-box',
-    border: '1px solid #e2e8f0',
-    borderRadius: 8,
-    padding: '11px 12px',
-    fontSize: 13,
-    outlineColor: '#dc2e68',
-    backgroundColor: '#ffffff',
-  },
-  textarea: {
-    width: '100%',
-    boxSizing: 'border-box',
-    border: '1px solid #e2e8f0',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 13,
-    outlineColor: '#dc2e68',
-    resize: 'vertical',
-    fontFamily: 'inherit',
-  },
-  formActions: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    gap: 10,
-    marginTop: 25,
-  },
-  cancelButton: {
-    border: '1px solid #e2e8f0',
-    backgroundColor: '#ffffff',
-    color: '#64748b',
-    padding: '11px 17px',
-    borderRadius: 8,
-    fontSize: 12,
-    fontWeight: 700,
-    cursor: 'pointer',
-  },
-  saveButton: {
-    border: 'none',
-    backgroundColor: '#dc2e68',
-    color: '#ffffff',
-    padding: '11px 17px',
-    borderRadius: 8,
-    fontSize: 12,
-    fontWeight: 700,
-    cursor: 'pointer',
-  },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14, marginBottom: 20 },
+  title: { fontSize: 28, fontWeight: 800, color: '#011837', margin: 0 },
+  subtitle: { fontSize: 13.5, color: '#64748b', marginTop: 6 },
+  primaryBtn: { backgroundColor: '#dc2e68', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer' },
+  formCard: { backgroundColor: '#fff', padding: 20, borderRadius: 16, border: '1px solid #f0e4e9', marginBottom: 18 },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 },
+  contextCard: { marginTop: 12, padding: 13, borderRadius: 12, backgroundColor: '#f4f8fc', border: '1px solid #dce7f5' },
+  input: { width: '100%', padding: '10px 12px', borderRadius: 9, border: '1px solid #d7e0eb', fontSize: 13 },
+  contentCard: { backgroundColor: '#fff', padding: 20, borderRadius: 16, border: '1px solid #f0e4e9' },
+  noteItem: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14, padding: 16, borderRadius: 14, border: '1px solid #eef2f7', backgroundColor: '#fff' },
+  badgePink: { padding: '4px 10px', borderRadius: 99, backgroundColor: '#fce4ec', color: '#dc2e68', fontSize: 11.5, fontWeight: 700 },
+  badgeNavy: { padding: '4px 10px', borderRadius: 99, backgroundColor: '#f1f5f9', color: '#011837', fontSize: 11.5, fontWeight: 700 },
+  btnSecondary: { backgroundColor: '#fff', color: '#1e293b', border: '1px solid #cbd5e1', padding: '7px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer' },
+  btnDelete: { backgroundColor: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', padding: '7px 11px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer' },
 };

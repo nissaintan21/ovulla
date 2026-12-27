@@ -171,6 +171,58 @@ class OvullaMockData {
     ),
   ];
 
+  static const List<EdukasiBidanRecord> catatanBidan = [
+    EdukasiBidanRecord(
+      id: 'edu-001',
+      userId: 'usr-001',
+      pasienNama: 'Aulia Putri',
+      bidanId: 'bdn-001',
+      namaBidan: 'Bidan Siti Rahma, S.Tr.Keb',
+      judul: 'Tindak Lanjut Skrining PCOS & Puncak LH',
+      kategori: 'Screening PCOS',
+      tindakLanjut: 'Rujuk Sp.OG / USG',
+      refScreeningId: 'scr-pcos-001',
+      status: 'Perlu Follow-up',
+      dibacaUser: false,
+      isi:
+          'Dari data skrining PCOS (skor 8/11) ada riwayat kista ovarium dan BMI 26.2. Sambil memantau puncak LH bulan ini, jadwalkan kontrol USG panggul bersama dokter Sp.OG dan perbaiki asupan asam folat serta pola tidur 7-8 jam.',
+      tanggalIso: '2026-12-26',
+      tanggalLabel: '26 Des 2026',
+    ),
+    EdukasiBidanRecord(
+      id: 'edu-002',
+      userId: 'usr-002',
+      pasienNama: 'Rina Marlina',
+      bidanId: 'bdn-001',
+      namaBidan: 'Bidan Siti Rahma, S.Tr.Keb',
+      judul: 'Catatan Pola Siklus 34 Hari',
+      kategori: 'Siklus Menstruasi',
+      tindakLanjut: 'Pantau Siklus',
+      status: 'Aktif',
+      dibacaUser: true,
+      isi:
+          'Siklus kamu cenderung panjang (34 hari) dengan kram perut bawah. Tetap catat tanggal hari pertama haid tiap bulan, lakukan kompres hangat hari ke-1 sampai ke-2, dan evaluasi lagi setelah 3 siklus berturut-turut.',
+      tanggalIso: '2026-12-17',
+      tanggalLabel: '17 Des 2026',
+    ),
+    EdukasiBidanRecord(
+      id: 'edu-003',
+      userId: 'usr-003',
+      pasienNama: 'Salsa Bila',
+      bidanId: 'bdn-001',
+      namaBidan: 'Bidan Siti Rahma, S.Tr.Keb',
+      judul: 'Kepatuhan Jadwal Pil KB Harian',
+      kategori: 'Kontrasepsi (KB)',
+      tindakLanjut: 'Lanjutkan KB',
+      status: 'Aktif',
+      dibacaUser: false,
+      isi:
+          'Konsumsi Pil KB Kombinasi kamu sudah teratur pukul 20.00 WIB. Pertahankan pengingat aktif setiap hari dan segera hubungi bidan bila muncul mual berat atau terlewat > 12 jam.',
+      tanggalIso: '2026-12-22',
+      tanggalLabel: '22 Des 2026',
+    ),
+  ];
+
   static const List<HasilScreeningRecord> hasilScreeningPcos = [
     HasilScreeningRecord(
       id: 'scr-pcos-001',

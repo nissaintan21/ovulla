@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowLeft,
   BadgeCheck,
+  CheckCircle2,
   Eye,
   EyeOff,
   LockKeyhole,
@@ -25,6 +26,7 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [submittedName, setSubmittedName] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -63,8 +65,45 @@ export default function RegisterPage() {
       lokasi_praktik: lokasiPraktik,
       password,
     });
-    navigate('/bidan', { replace: true });
+    setSubmittedName(nama.trim());
   };
+
+  if (submittedName) {
+    return (
+      <div style={styles.page}>
+        <div style={styles.decorationOne} />
+        <div style={styles.decorationTwo} />
+
+        <div style={styles.wrapper}>
+          <div style={{ ...styles.card, textAlign: 'center' }}>
+            <div style={styles.successIcon}>
+              <CheckCircle2 size={36} color="#15803d" />
+            </div>
+            <div style={{ ...styles.welcome, backgroundColor: '#fef3c7', color: '#b45309' }}>
+              Menunggu ACC Admin
+            </div>
+            <h1 style={styles.heading}>Pendaftaran Terkirim!</h1>
+            <p style={styles.description}>
+              Terima kasih, <strong>{submittedName}</strong>. Data pendaftaran Anda sudah masuk ke menu{' '}
+              <strong>Bidan Mitra</strong> pada dashboard Admin untuk diverifikasi (ACC).
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                style={styles.submit}
+              >
+                Lanjut ke Halaman Masuk
+              </button>
+              <Link to="/" style={styles.secondaryBtn}>
+                Kembali ke Beranda
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={styles.page}>
@@ -385,5 +424,27 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#dc2e68',
     fontWeight: 700,
     textDecoration: 'none',
+  },
+  successIcon: {
+    width: 68,
+    height: 68,
+    borderRadius: '50%',
+    backgroundColor: '#dcfce7',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    margin: '0 auto 14px',
+  },
+  secondaryBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 44,
+    borderRadius: 999,
+    border: '1px solid #d7e0eb',
+    color: '#011837',
+    textDecoration: 'none',
+    fontSize: 13.5,
+    fontWeight: 700,
   },
 };

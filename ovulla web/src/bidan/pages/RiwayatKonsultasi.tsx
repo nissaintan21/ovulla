@@ -1,398 +1,199 @@
-
-import { useState } from 'react';
-import { KONSULTASI_DATA } from '../data/mockData';
-import type { KonsultasiRecord } from '../types/ovulla';
+import React, { useState } from 'react';
+import { useOvullaStore } from '../../context/OvullaStore';
+import type { KonsultasiRecord, StatusKonsultasi } from '../../types/ovulla';
+import { formatIsoToLabel, toIsoDate } from '../../utils/cycleHelpers';
 
 export default function RiwayatKonsultasi() {
+  const { users, konsultasi, session, saveKonsultasi, deleteKonsultasi } = useOvullaStore();
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('Semua');
   const [selected, setSelected] = useState<KonsultasiRecord | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<{
+    user_id: string;
+    tanggal_iso: string;
+    waktu: string;
+    topik: string;
+    status: StatusKonsultasi;
+    catatan: string;
+  }>({
+    user_id: '',
+    tanggal_iso: toIsoDate(new Date()),
+    waktu: '09.00',
+    topik: '',
+    status: 'Menunggu',
+    catatan: '',
+  });
 
-  const [consultations] = useState<KonsultasiRecord[]>(KONSULTASI_DATA);
-
-  const filteredConsultations = consultations.filter((item) => {
+  const filtered = konsultasi.filter((item) => {
     const matchSearch =
       item.pasien_nama.toLowerCase().includes(search.toLowerCase()) ||
       item.topik.toLowerCase().includes(search.toLowerCase());
-
-    const matchStatus =
-      filterStatus === 'Semua' || item.status === filterStatus;
-
+    const matchStatus = filterStatus === 'Semua' || item.status === filterStatus;
     return matchSearch && matchStatus;
   });
 
-  const total = consultations.length;
-  const selesai = consultations.filter(
-    (item) => item.status === 'Selesai'
-  ).length;
-  const dibatalkan = consultations.filter(
-    (item) => item.status === 'Dibatalkan'
-  ).length;
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({
+      user_id: '',
+      tanggal_iso: toIsoDate(new Date()),
+      waktu: '09.00',
+      topik: '',
+      status: 'Menunggu',
+      catatan: '',
+    });
+    setShowForm(true);
+  };
 
-  const styles: { [key: string]: React.CSSProperties } = {
-    container: {
-      padding: '30px',
-      backgroundColor: 'transparent',
-      minHeight: '100vh',
-      fontFamily: 'Inter, Arial, sans-serif',
-      color: '#131d32',
-    },
-    header: {
-      marginBottom: '25px',
-    },
-    title: {
-      fontSize: '25px',
-      fontWeight: 700,
-      margin: '0 0 8px',
-    },
-    subtitle: {
-      color: '#7b8495',
-      fontSize: '14px',
-      margin: 0,
-    },
-    stats: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-      gap: '18px',
-      marginBottom: '25px',
-    },
-    statCard: {
-      backgroundColor: '#fff',
-      padding: '22px',
-      borderRadius: '12px',
-      border: '1px solid #edf0f5',
-    },
-    statLabel: {
-      color: '#7b8495',
-      fontSize: '13px',
-      marginBottom: '10px',
-    },
-    statValue: {
-      fontSize: '27px',
-      fontWeight: 700,
-    },
-    content: {
-      backgroundColor: '#fff',
-      borderRadius: '12px',
-      padding: '22px',
-      border: '1px solid #edf0f5',
-    },
-    toolbar: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: '12px',
-      flexWrap: 'wrap',
-      marginBottom: '20px',
-    },
-    search: {
-      padding: '11px 14px',
-      border: '1px solid #e2e5eb',
-      borderRadius: '8px',
-      fontSize: '13px',
-      width: '260px',
-      maxWidth: '100%',
-      outline: 'none',
-    },
-    select: {
-      padding: '11px 14px',
-      border: '1px solid #e2e5eb',
-      borderRadius: '8px',
-      fontSize: '13px',
-      backgroundColor: '#fff',
-      outline: 'none',
-    },
-    tableWrapper: {
-      overflowX: 'auto',
-    },
-    table: {
-      width: '100%',
-      borderCollapse: 'collapse',
-      minWidth: '750px',
-    },
-    th: {
-      textAlign: 'left',
-      padding: '14px 12px',
-      fontSize: '12px',
-      color: '#7b8495',
-      backgroundColor: '#f8f9fc',
-      borderBottom: '1px solid #edf0f5',
-      fontWeight: 600,
-    },
-    td: {
-      padding: '16px 12px',
-      fontSize: '13px',
-      borderBottom: '1px solid #f0f1f5',
-    },
-    button: {
-      backgroundColor: '#fff5f7',
-      color: '#dc2e68',
-      border: 'none',
-      padding: '8px 13px',
-      borderRadius: '7px',
-      cursor: 'pointer',
-      fontSize: '12px',
-      fontWeight: 600,
-    },
-    modalOverlay: {
-      position: 'fixed',
-      inset: 0,
-      backgroundColor: 'rgba(19,29,50,0.45)',
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: '20px',
-      zIndex: 1000,
-    },
-    modal: {
-      backgroundColor: '#fff',
-      width: '100%',
-      maxWidth: '520px',
-      borderRadius: '14px',
-      padding: '25px',
-      boxShadow: '0 15px 40px rgba(0,0,0,0.15)',
-    },
-    closeButton: {
-      backgroundColor: '#f1f2f5',
-      border: 'none',
-      borderRadius: '7px',
-      padding: '9px 15px',
-      cursor: 'pointer',
-      color: '#555',
-    },
+  const openEdit = (k: KonsultasiRecord) => {
+    setEditingId(k.id);
+    setForm({
+      user_id: k.user_id,
+      tanggal_iso: k.tanggal_iso,
+      waktu: k.waktu,
+      topik: k.topik,
+      status: k.status,
+      catatan: k.catatan,
+    });
+    setShowForm(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const user = users.find((u) => u.id === form.user_id);
+    if (!user || !form.topik.trim()) return;
+    saveKonsultasi(
+      {
+        user_id: user.id,
+        pasien_nama: user.nama,
+        bidan_id: session?.bidanId ?? 'bdn-001',
+        nama_bidan: session?.nama ?? 'Bidan Mitra',
+        tanggal_iso: form.tanggal_iso,
+        tanggal_label: formatIsoToLabel(form.tanggal_iso),
+        waktu: form.waktu,
+        topik: form.topik.trim(),
+        status: form.status,
+        catatan: form.catatan.trim(),
+      },
+      editingId
+    );
+    setShowForm(false);
+    setEditingId(null);
   };
 
   const getStatusStyle = (status: string): React.CSSProperties => ({
-    backgroundColor: status === 'Selesai' ? '#e8f7ef' : '#fff0f0',
-    color: status === 'Selesai' ? '#24945b' : '#d94b4b',
-    padding: '6px 10px',
-    borderRadius: '20px',
-    fontSize: '11px',
-    fontWeight: 600,
+    backgroundColor: status === 'Selesai' ? '#dcfce7' : status === 'Menunggu' ? '#fef3c7' : '#fee2e2',
+    color: status === 'Selesai' ? '#15803d' : status === 'Menunggu' ? '#b45309' : '#b91c1c',
+    padding: '5px 11px',
+    borderRadius: 99,
+    fontSize: 11.5,
+    fontWeight: 700,
+    whiteSpace: 'nowrap',
   });
 
   return (
-    <div style={styles.container}>
+    <div style={{ width: '100%', maxWidth: 1080 }}>
       <div style={styles.header}>
-        <h1 style={styles.title}>Riwayat Konsultasi</h1>
-        <p style={styles.subtitle}>
-          Lihat dan pantau riwayat konsultasi pasien yang telah dilakukan.
-        </p>
+        <div>
+          <h1 style={styles.title}>Riwayat Konsultasi</h1>
+          <p style={styles.subtitle}>Tambah, ubah status, lihat detail, atau hapus sesi konsultasi pasien.</p>
+        </div>
+        <button style={styles.primaryBtn} onClick={openCreate}>+ Tambah Konsultasi</button>
       </div>
 
-      <div style={styles.stats}>
-        <div style={styles.statCard}>
-          <div style={styles.statLabel}>Total Konsultasi</div>
-          <div style={styles.statValue}>{total}</div>
-        </div>
-
-        <div style={styles.statCard}>
-          <div style={styles.statLabel}>Konsultasi Selesai</div>
-          <div style={{ ...styles.statValue, color: '#24945b' }}>
-            {selesai}
-          </div>
-        </div>
-
-        <div style={styles.statCard}>
-          <div style={styles.statLabel}>Konsultasi Dibatalkan</div>
-          <div style={{ ...styles.statValue, color: '#dc4b4b' }}>
-            {dibatalkan}
-          </div>
-        </div>
-      </div>
-
-      <div style={styles.content}>
-        <div style={styles.toolbar}>
-          <h3 style={{ margin: 0, fontSize: '16px' }}>
-            Daftar Riwayat Konsultasi
-          </h3>
-
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <input
-              type="text"
-              placeholder="Cari nama pasien atau topik..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={styles.search}
-            />
-
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              style={styles.select}
-            >
-              <option value="Semua">Semua Status</option>
+      {showForm && (
+        <form onSubmit={handleSubmit} style={styles.formCard}>
+          <div style={styles.grid}>
+            <select required value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })} style={styles.input}>
+              <option value="">Pilih pasien</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>{u.nama}</option>
+              ))}
+            </select>
+            <input type="date" required value={form.tanggal_iso} onChange={(e) => setForm({ ...form, tanggal_iso: e.target.value })} style={styles.input} />
+            <input placeholder="Waktu (mis: 09.00)" value={form.waktu} onChange={(e) => setForm({ ...form, waktu: e.target.value })} style={styles.input} />
+            <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as StatusKonsultasi })} style={styles.input}>
+              <option value="Menunggu">Menunggu</option>
               <option value="Selesai">Selesai</option>
               <option value="Dibatalkan">Dibatalkan</option>
             </select>
           </div>
+          <input required placeholder="Topik konsultasi" value={form.topik} onChange={(e) => setForm({ ...form, topik: e.target.value })} style={{ ...styles.input, marginTop: 10 }} />
+          <textarea rows={3} placeholder="Ringkasan catatan konsultasi..." value={form.catatan} onChange={(e) => setForm({ ...form, catatan: e.target.value })} style={{ ...styles.input, marginTop: 10, resize: 'vertical' }} />
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
+            <button type="button" style={styles.btnSecondary} onClick={() => setShowForm(false)}>Batal</button>
+            <button type="submit" style={styles.primaryBtn}>{editingId ? 'Simpan Perubahan' : 'Simpan'}</button>
+          </div>
+        </form>
+      )}
+
+      <div style={styles.contentCard}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+          <input placeholder="Cari pasien atau topik..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...styles.input, flex: 1, minWidth: 220 }} />
+          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={{ ...styles.input, width: 180 }}>
+            <option value="Semua">Semua Status</option>
+            <option value="Selesai">Selesai</option>
+            <option value="Menunggu">Menunggu</option>
+            <option value="Dibatalkan">Dibatalkan</option>
+          </select>
         </div>
 
         <div style={styles.tableWrapper}>
           <table style={styles.table}>
             <thead>
               <tr>
-                <th style={styles.th}>No.</th>
-                <th style={styles.th}>Nama Pasien</th>
-                <th style={styles.th}>Tanggal</th>
-                <th style={styles.th}>Waktu</th>
-                <th style={styles.th}>Topik Konsultasi</th>
+                <th style={styles.th}>Pasien</th>
+                <th style={styles.th}>Tanggal &amp; Waktu</th>
+                <th style={styles.th}>Topik</th>
                 <th style={styles.th}>Status</th>
                 <th style={styles.th}>Aksi</th>
               </tr>
             </thead>
-
             <tbody>
-              {filteredConsultations.length > 0 ? (
-                filteredConsultations.map((item, index) => (
-                  <tr key={item.id}>
-                    <td style={styles.td}>{index + 1}</td>
-                    <td style={{ ...styles.td, fontWeight: 600 }}>
-                      {item.pasien_nama}
-                    </td>
-                    <td style={styles.td}>{item.tanggal_label}</td>
-                    <td style={styles.td}>{item.waktu}</td>
-                    <td style={styles.td}>{item.topik}</td>
-                    <td style={styles.td}>
-                      <span style={getStatusStyle(item.status)}>
-                        {item.status}
-                      </span>
-                    </td>
-                    <td style={styles.td}>
+              {filtered.map((item) => (
+                <tr key={item.id}>
+                  <td style={{ ...styles.td, fontWeight: 700, color: '#011837' }}>{item.pasien_nama}</td>
+                  <td style={{ ...styles.td, whiteSpace: 'nowrap' }}>{item.tanggal_label} · {item.waktu}</td>
+                  <td style={styles.td}>{item.topik}</td>
+                  <td style={styles.td}><span style={getStatusStyle(item.status)}>{item.status}</span></td>
+                  <td style={styles.td}>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button style={styles.btnSecondary} onClick={() => setSelected(item)}>Detail</button>
+                      <button style={styles.btnSecondary} onClick={() => openEdit(item)}>Edit</button>
                       <button
-                        style={styles.button}
-                        onClick={() => setSelected(item)}
+                        style={styles.btnDelete}
+                        onClick={() => {
+                          if (window.confirm(`Hapus konsultasi "${item.topik}"?`)) deleteKonsultasi(item.id);
+                        }}
                       >
-                        Detail
+                        Hapus
                       </button>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    colSpan={7}
-                    style={{
-                      ...styles.td,
-                      textAlign: 'center',
-                      color: '#9299a6',
-                      padding: '30px',
-                    }}
-                  >
-                    Riwayat konsultasi tidak ditemukan.
+                    </div>
                   </td>
                 </tr>
-              )}
+              ))}
             </tbody>
           </table>
         </div>
       </div>
 
       {selected && (
-        <div
-          style={styles.modalOverlay}
-          onClick={() => setSelected(null)}
-        >
-          <div
-            style={styles.modal}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '20px',
-              }}
-            >
-              <h3 style={{ margin: 0, fontSize: '18px' }}>
-                Detail Konsultasi
-              </h3>
-
-              <button
-                style={styles.closeButton}
-                onClick={() => setSelected(null)}
-              >
-                ✕
-              </button>
+        <div style={styles.overlay} onClick={() => setSelected(null)}>
+          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: '0 0 8px', color: '#011837' }}>Detail Konsultasi</h3>
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#64748b' }}>
+              {selected.pasien_nama} · {selected.tanggal_label} {selected.waktu}
+            </p>
+            <div style={{ marginBottom: 10 }}>
+              <span style={getStatusStyle(selected.status)}>{selected.status}</span>
             </div>
-
-            <div style={{ marginBottom: '15px' }}>
-              <p style={{ color: '#7b8495', fontSize: '12px' }}>
-                Nama Pasien
-              </p>
-              <strong>{selected.pasien_nama}</strong>
+            <div style={{ fontWeight: 700, color: '#011837', marginBottom: 8 }}>{selected.topik}</div>
+            <div style={{ padding: 14, borderRadius: 12, backgroundColor: '#fff5f8', fontSize: 13.5, lineHeight: 1.65, color: '#334155' }}>
+              {selected.catatan || 'Belum ada catatan konsultasi.'}
             </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '15px',
-                marginBottom: '15px',
-              }}
-            >
-              <div>
-                <p style={{ color: '#7b8495', fontSize: '12px' }}>
-                  Tanggal
-                </p>
-                <strong>{selected.tanggal_label}</strong>
-              </div>
-
-              <div>
-                <p style={{ color: '#7b8495', fontSize: '12px' }}>
-                  Waktu
-                </p>
-                <strong>{selected.waktu}</strong>
-              </div>
-            </div>
-
-            <div style={{ marginBottom: '15px' }}>
-              <p style={{ color: '#7b8495', fontSize: '12px' }}>
-                Topik Konsultasi
-              </p>
-              <strong>{selected.topik}</strong>
-            </div>
-
-            <div style={{ marginBottom: '15px' }}>
-              <p style={{ color: '#7b8495', fontSize: '12px' }}>
-                Status
-              </p>
-              <span style={getStatusStyle(selected.status)}>
-                {selected.status}
-              </span>
-            </div>
-
-            <div style={{ marginBottom: '20px' }}>
-              <p style={{ color: '#7b8495', fontSize: '12px' }}>
-                Catatan Konsultasi
-              </p>
-              <div
-                style={{
-                  backgroundColor: '#fff5f7',
-                  padding: '14px',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  lineHeight: 1.7,
-                }}
-              >
-                {selected.catatan}
-              </div>
-            </div>
-
-            <button
-              onClick={() => setSelected(null)}
-              style={{
-                width: '100%',
-                padding: '11px',
-                border: 'none',
-                borderRadius: '8px',
-                backgroundColor: '#131d32',
-                color: '#fff',
-                cursor: 'pointer',
-                fontWeight: 600,
-              }}
-            >
+            <button style={{ ...styles.primaryBtn, width: '100%', marginTop: 16 }} onClick={() => setSelected(null)}>
               Tutup
             </button>
           </div>
@@ -401,3 +202,22 @@ export default function RiwayatKonsultasi() {
     </div>
   );
 }
+
+const styles: Record<string, React.CSSProperties> = {
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14, marginBottom: 20 },
+  title: { fontSize: 28, fontWeight: 800, color: '#011837', margin: 0 },
+  subtitle: { fontSize: 13.5, color: '#64748b', marginTop: 6 },
+  primaryBtn: { backgroundColor: '#dc2e68', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer' },
+  formCard: { backgroundColor: '#fff', padding: 20, borderRadius: 16, border: '1px solid #f0e4e9', marginBottom: 18 },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 },
+  input: { width: '100%', padding: '10px 12px', borderRadius: 9, border: '1px solid #d7e0eb', fontSize: 13 },
+  contentCard: { backgroundColor: '#fff', padding: 20, borderRadius: 16, border: '1px solid #f0e4e9' },
+  tableWrapper: { overflowX: 'auto' },
+  table: { width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: 740 },
+  th: { padding: '13px 12px', backgroundColor: '#fff7f9', color: '#64748b', fontSize: 12, fontWeight: 700, borderBottom: '1px solid #f0e4e9' },
+  td: { padding: '14px 12px', fontSize: 13, color: '#475569', borderBottom: '1px solid #f1f5f9' },
+  btnSecondary: { backgroundColor: '#fff', color: '#1e293b', border: '1px solid #cbd5e1', padding: '7px 11px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer' },
+  btnDelete: { backgroundColor: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', padding: '7px 11px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer' },
+  overlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(1,24,55,0.55)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: 18, zIndex: 1000 },
+  modal: { backgroundColor: '#fff', width: '100%', maxWidth: 480, borderRadius: 18, padding: 24 },
+};

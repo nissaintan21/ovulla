@@ -3,16 +3,41 @@ export type PolaSiklus = 'Teratur' | 'Tidak Teratur';
 export type StatusUser = 'Aktif' | 'Tidak Aktif';
 export type StatusBidan = 'Terverifikasi' | 'Menunggu';
 export type KategoriKB = 'Hormonal' | 'Non-Hormonal' | 'Barier' | 'Permanen';
-export type StatusRekomendasiKB = 'Diberikan' | 'Menunggu';
+export type StatusRekomendasiKB = 'Aktif' | 'Diberikan' | 'Menunggu' | 'Selesai';
 export type StatusKonsultasi = 'Selesai' | 'Menunggu' | 'Dibatalkan';
 export type JenisScreening = 'pcos' | 'kesuburan';
 export type TingkatRisiko = 'rendah' | 'sedang' | 'tinggi';
+export type StatusCatatanBidan = 'Aktif' | 'Perlu Follow-up' | 'Selesai';
 
 export const MODE_LABELS: Record<ModeKode, string> = {
   menstruasi: 'Menstruasi',
   promil: 'Promil',
   kontrasepsi: 'Kontrasepsi',
 };
+
+/** Sesuai ProtectionPlan di APK (`protection_plan.dart`). */
+export interface KbPlanData {
+  alat_kb_id: string;
+  metode_kb: string;
+  kategori: KategoriKB;
+  tanggal_mulai: string; // YYYY-MM-DD
+  interval_hari: number; // 1=Pil/Kondom, 84=Suntik 3 bln, 1095=Implan, 1825=IUD
+  jam_pengingat: string; // HH:mm
+  pengingat_aktif: boolean;
+  terakhir_selesai?: string; // YYYY-MM-DD
+  catatan?: string;
+}
+
+/** Sesuai log tes LH & hCG di APK (`jadwal_promil_models.dart`). */
+export interface PromilTestLog {
+  id: string;
+  user_id: string;
+  jenis: 'lh' | 'hcg';
+  tanggal_iso: string;
+  jam: string;
+  hasil: 'Rendah' | 'Tinggi' | 'Puncak' | 'Positif' | 'Negatif';
+  catatan?: string;
+}
 
 export interface UserRecord {
   id: string;
@@ -26,10 +51,12 @@ export interface UserRecord {
   durasi_haid: number;
   tanggal_haid_terakhir: string;
   pola_siklus: PolaSiklus;
+  gejala_terakhir?: string[];
   status: StatusUser;
   konsultasi_terakhir: string;
   bidan_id: string | null;
   notifikasi_aktif: boolean;
+  kb_plan?: KbPlanData | null;
 }
 
 export interface BidanRecord {
@@ -43,7 +70,7 @@ export interface BidanRecord {
 
 export interface AppModeRecord {
   id: string;
-  kode: ModeKode;
+  kode: ModeKode | string;
   nama: string;
   deskripsi: string;
   aktif: boolean;
@@ -51,7 +78,7 @@ export interface AppModeRecord {
 
 export interface FaseSiklusRecord {
   id: string;
-  kode: 'menstruasi' | 'folikular' | 'ovulasi' | 'luteal';
+  kode: string;
   nama: string;
   hari_mulai: number;
   hari_selesai: number;
@@ -69,6 +96,17 @@ export interface AlatKBRecord {
   interval_hari: number;
 }
 
+/** Sinkron dengan `ArticleRepository` di APK (`article_data.dart`). */
+export interface ArtikelRecord {
+  id: string;
+  mode_kode: ModeKode;
+  kategori: string;
+  judul: string;
+  konten: string;
+  tanggal_iso: string;
+  tanggal_label: string;
+}
+
 export interface RekomendasiKBRecord {
   id: string;
   user_id: string;
@@ -77,6 +115,9 @@ export interface RekomendasiKBRecord {
   alat_kb_id: string;
   metode_kb: string;
   kategori: KategoriKB;
+  tanggal_mulai: string;
+  interval_hari: number;
+  jam_pengingat: string;
   deskripsi: string;
   catatan_bidan: string;
   tanggal_iso: string;
@@ -98,13 +139,19 @@ export interface KonsultasiRecord {
   catatan: string;
 }
 
+/** Catatan Bidan (Saran & Edukasi) berdasarkan siklus, KB, & screening pasien. */
 export interface EdukasiBidanRecord {
   id: string;
   user_id: string;
   pasien_nama: string;
   bidan_id: string;
+  nama_bidan?: string;
   judul: string;
   kategori: string;
+  tindak_lanjut: string;
+  ref_screening_id?: string | null;
+  status: StatusCatatanBidan;
+  dibaca_user?: boolean;
   isi: string;
   tanggal_iso: string;
   tanggal_label: string;

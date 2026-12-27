@@ -1,23 +1,74 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useOvullaStore } from '../../context/OvullaStore';
 
 export default function Mode() {
-  const { modes, toggleModeStatus } = useOvullaStore();
+  const { modes, saveMode, toggleModeStatus, deleteMode } = useOvullaStore();
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState({ kode: '', nama: '', deskripsi: '', aktif: true });
 
-  const toggleMode = (id: string) => toggleModeStatus(id);
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({ kode: '', nama: '', deskripsi: '', aktif: true });
+    setShowForm(true);
+  };
+
+  const openEdit = (id: string) => {
+    const item = modes.find((m) => m.id === id);
+    if (!item) return;
+    setEditingId(id);
+    setForm({ kode: item.kode, nama: item.nama, deskripsi: item.deskripsi, aktif: item.aktif });
+    setShowForm(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.nama.trim()) return;
+    saveMode(
+      {
+        kode: form.kode.trim() || form.nama.trim().toLowerCase().replace(/\s+/g, '_'),
+        nama: form.nama.trim(),
+        deskripsi: form.deskripsi.trim(),
+        aktif: form.aktif,
+      },
+      editingId
+    );
+    setShowForm(false);
+    setEditingId(null);
+  };
 
   return (
     <div style={{ maxWidth: 1050 }}>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={styles.title}>Mode</h1>
-        <p style={styles.subtitle}>Atur mode utama yang tersedia di aplikasi Ovulla.</p>
+      <div style={styles.header}>
+        <div>
+          <h1 style={styles.title}>Mode</h1>
+          <p style={styles.subtitle}>Kelola mode utama yang tersedia di aplikasi Ovulla.</p>
+        </div>
+        <button style={styles.primaryBtn} onClick={openCreate}>+ Tambah Mode</button>
       </div>
+
+      {showForm && (
+        <form onSubmit={handleSubmit} style={styles.formCard}>
+          <div style={styles.row}>
+            <input required placeholder="Nama mode (mis: Promil)" value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} style={styles.input} />
+            <input placeholder="Kode API (mis: promil)" value={form.kode} onChange={(e) => setForm({ ...form, kode: e.target.value })} style={styles.input} />
+          </div>
+          <input required placeholder="Deskripsi singkat" value={form.deskripsi} onChange={(e) => setForm({ ...form, deskripsi: e.target.value })} style={styles.input} />
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button type="button" style={styles.btnCopot} onClick={() => setShowForm(false)}>Batal</button>
+            <button type="submit" style={styles.primaryBtn}>{editingId ? 'Simpan Perubahan' : 'Simpan'}</button>
+          </div>
+        </form>
+      )}
 
       <div style={styles.grid}>
         {modes.map((m) => (
           <div key={m.id} style={styles.card}>
             <div style={styles.cardTop}>
-              <h3 style={styles.modeName}>{m.nama}</h3>
+              <div>
+                <h3 style={styles.modeName}>{m.nama}</h3>
+                <code style={{ fontSize: 11.5, color: '#64748b' }}>{m.kode}</code>
+              </div>
               <span
                 style={{
                   ...styles.badge,
@@ -29,12 +80,23 @@ export default function Mode() {
               </span>
             </div>
             <p style={styles.desc}>{m.deskripsi}</p>
-            <button
-              onClick={() => toggleMode(m.id)}
-              style={m.aktif ? styles.btnCopot : styles.btnPasang}
-            >
-              {m.aktif ? 'Nonaktifkan' : 'Aktifkan'}
-            </button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                onClick={() => toggleModeStatus(m.id)}
+                style={m.aktif ? styles.btnCopot : styles.btnPasang}
+              >
+                {m.aktif ? 'Nonaktifkan' : 'Aktifkan'}
+              </button>
+              <button onClick={() => openEdit(m.id)} style={styles.btnCopot}>Edit</button>
+              <button
+                onClick={() => {
+                  if (window.confirm(`Hapus mode "${m.nama}"?`)) deleteMode(m.id);
+                }}
+                style={styles.btnHapus}
+              >
+                Hapus
+              </button>
+            </div>
           </div>
         ))}
       </div>
@@ -43,14 +105,20 @@ export default function Mode() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  title: { margin: 0, fontSize: 28, fontWeight: 800, color: '#131d32' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14, marginBottom: 24 },
+  title: { margin: 0, fontSize: 28, fontWeight: 800, color: '#011837' },
   subtitle: { margin: '6px 0 0 0', fontSize: 13.5, color: '#64748b' },
+  primaryBtn: { backgroundColor: '#dc2e68', color: '#fff', border: 'none', padding: '10px 18px', borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer' },
+  formCard: { backgroundColor: '#fff', padding: 18, borderRadius: 16, border: '1px solid #f0e4e9', marginBottom: 18, display: 'flex', flexDirection: 'column', gap: 10 },
+  row: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 },
+  input: { width: '100%', padding: '10px 12px', borderRadius: 9, border: '1px solid #d7e0eb', fontSize: 13.5 },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 20 },
-  card: { backgroundColor: '#fff', borderRadius: 14, padding: 24, border: '1px solid #f4e6ea', display: 'flex', flexDirection: 'column', gap: 12 },
-  cardTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
-  modeName: { margin: 0, fontSize: 18, fontWeight: 700, color: '#131d32' },
-  desc: { margin: 0, fontSize: 13.5, color: '#64748b', lineHeight: 1.5, flex: 1 },
-  badge: { padding: '5px 12px', borderRadius: 99, fontSize: 12, fontWeight: 600 },
-  btnPasang: { padding: '9px 16px', borderRadius: 8, border: 'none', backgroundColor: '#dc2e68', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer', alignSelf: 'flex-start' },
-  btnCopot: { padding: '9px 16px', borderRadius: 8, border: '1px solid #475569', backgroundColor: '#fff', color: '#1e293b', fontSize: 13, fontWeight: 600, cursor: 'pointer', alignSelf: 'flex-start' },
+  card: { backgroundColor: '#fff', borderRadius: 16, padding: 24, border: '1px solid #f0e4e9', display: 'flex', flexDirection: 'column', gap: 12 },
+  cardTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' },
+  modeName: { margin: 0, fontSize: 18, fontWeight: 800, color: '#011837' },
+  desc: { margin: 0, fontSize: 13.5, color: '#64748b', lineHeight: 1.55, flex: 1 },
+  badge: { padding: '5px 12px', borderRadius: 99, fontSize: 12, fontWeight: 700 },
+  btnPasang: { padding: '8px 14px', borderRadius: 8, border: 'none', backgroundColor: '#dc2e68', color: '#fff', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' },
+  btnCopot: { padding: '8px 14px', borderRadius: 8, border: '1px solid #cbd5e1', backgroundColor: '#fff', color: '#1e293b', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' },
+  btnHapus: { padding: '8px 12px', borderRadius: 8, border: '1px solid #fecaca', backgroundColor: '#fef2f2', color: '#dc2626', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' },
 };

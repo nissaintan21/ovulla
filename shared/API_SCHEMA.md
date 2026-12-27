@@ -30,7 +30,13 @@ Data seed bersama ada di `shared/ovulla_seed_data.json`. Saat backend REST API d
 ## 2. Daftar Entitas & Field
 
 ### `users` (APK Profil / Admin Pengguna / Bidan Pasien)
-`id`, `nama`, `email`, `no_telepon`, `tanggal_lahir`, `usia`, `mode_aktif`, `panjang_siklus`, `durasi_haid`, `tanggal_haid_terakhir`, `pola_siklus`, `status`, `konsultasi_terakhir`, `bidan_id`, `notifikasi_aktif`
+`id`, `nama`, `email`, `no_telepon`, `tanggal_lahir`, `usia`, `mode_aktif`, `panjang_siklus`, `durasi_haid`, `tanggal_haid_terakhir`, `pola_siklus`, `gejala_terakhir[]`, `status`, `konsultasi_terakhir`, `bidan_id`, `notifikasi_aktif`, `kb_plan` (`alat_kb_id`, `metode_kb`, `kategori`, `tanggal_mulai`, `interval_hari`, `jam_pengingat`, `pengingat_aktif`, `terakhir_selesai`, `catatan`)
+
+### `promil_logs` (APK Log Tes LH & hCG → dibaca Bidan Mitra)
+`id`, `user_id`, `jenis` (`lh` | `hcg`), `tanggal_iso`, `jam`, `hasil` (`Rendah` | `Tinggi` | `Puncak` | `Positif` | `Negatif`), `catatan`
+
+### `artikel` (Admin Artikel & Wawasan → APK "Wawasan untuk Anda")
+`id`, `mode_kode` (`menstruasi` | `promil` | `kontrasepsi`), `kategori`, `judul`, `konten`, `tanggal_iso`, `tanggal_label`
 
 ### `bidan_mitra` (Admin Bidan Mitra)
 `id`, `nama`, `email`, `no_str`, `lokasi_praktik`, `status`
@@ -44,14 +50,14 @@ Data seed bersama ada di `shared/ovulla_seed_data.json`. Saat backend REST API d
 ### `alat_kb` (Admin Alat KB / Bidan opsi metode / APK kontrasepsi)
 `id`, `kode`, `nama`, `kategori`, `efektivitas`, `deskripsi`, `interval_hari`
 
-### `rekomendasi_kb` (Bidan Rekomendasi KB)
-`id`, `user_id`, `pasien_nama`, `bidan_id`, `alat_kb_id`, `metode_kb`, `kategori`, `deskripsi`, `catatan_bidan`, `tanggal_iso`, `tanggal_label`, `status`
+### `rekomendasi_kb` (Bidan Rekomendasi & Jadwal KB)
+`id`, `user_id`, `pasien_nama`, `bidan_id`, `alat_kb_id`, `metode_kb`, `kategori`, `tanggal_mulai`, `interval_hari`, `jam_pengingat`, `deskripsi`, `catatan_bidan`, `tanggal_iso`, `tanggal_label`, `status` (`Aktif` | `Diberikan` | `Menunggu` | `Selesai`)
 
 ### `konsultasi` (Bidan Riwayat Konsultasi / APK Riwayat Konsultasi)
 `id`, `user_id`, `pasien_nama`, `bidan_id`, `nama_bidan`, `tanggal_iso`, `tanggal_label`, `waktu`, `topik`, `status`, `catatan`
 
-### `edukasi_bidan` (Bidan Saran & Edukasi)
-`id`, `user_id`, `pasien_nama`, `bidan_id`, `judul`, `kategori`, `isi`, `tanggal_iso`, `tanggal_label`
+### `edukasi_bidan` / `catatan_bidan` (Bidan → APK menu Profil → Catatan Bidan)
+`id`, `user_id`, `pasien_nama`, `bidan_id`, `nama_bidan`, `judul`, `kategori`, `tindak_lanjut`, `ref_screening_id`, `status` (`Aktif` | `Perlu Follow-up` | `Selesai`), `dibaca_user`, `isi`, `tanggal_iso`, `tanggal_label`
 
 ### `cerita` (Admin Cerita / APK Berbagi Cerita)
 `id`, `user_id`, `penulis`, `is_anonim`, `judul`, `konten`, `kategori`, `waktu_label`, `tanggal_iso`, `tanggal_label`, `jumlah_suka`, `jumlah_simpan`, `comments[]` (`id`, `user_id`, `penulis`, `is_anonim`, `waktu_label`, `isi`)

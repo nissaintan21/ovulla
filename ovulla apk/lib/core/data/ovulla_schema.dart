@@ -159,8 +159,13 @@ class EdukasiBidanRecord {
   final String userId;
   final String pasienNama;
   final String bidanId;
+  final String namaBidan;
   final String judul;
   final String kategori;
+  final String tindakLanjut;
+  final String? refScreeningId;
+  final String status; // 'Aktif' | 'Perlu Follow-up' | 'Selesai'
+  final bool dibacaUser;
   final String isi;
   final String tanggalIso;
   final String tanggalLabel;
@@ -170,8 +175,13 @@ class EdukasiBidanRecord {
     required this.userId,
     required this.pasienNama,
     required this.bidanId,
+    this.namaBidan = 'Bidan Mitra Ovulla',
     required this.judul,
     required this.kategori,
+    this.tindakLanjut = 'Pantau Siklus',
+    this.refScreeningId,
+    this.status = 'Aktif',
+    this.dibacaUser = false,
     required this.isi,
     required this.tanggalIso,
     required this.tanggalLabel,
@@ -182,8 +192,13 @@ class EdukasiBidanRecord {
     'user_id': userId,
     'pasien_nama': pasienNama,
     'bidan_id': bidanId,
+    'nama_bidan': namaBidan,
     'judul': judul,
     'kategori': kategori,
+    'tindak_lanjut': tindakLanjut,
+    'ref_screening_id': refScreeningId,
+    'status': status,
+    'dibaca_user': dibacaUser,
     'isi': isi,
     'tanggal_iso': tanggalIso,
     'tanggal_label': tanggalLabel,
@@ -198,6 +213,9 @@ class RekomendasiKBRecord {
   final String alatKbId;
   final String metodeKb;
   final String kategori;
+  final String tanggalMulai;
+  final int intervalHari;
+  final String jamPengingat;
   final String deskripsi;
   final String catatanBidan;
   final String tanggalIso;
@@ -212,6 +230,9 @@ class RekomendasiKBRecord {
     required this.alatKbId,
     required this.metodeKb,
     required this.kategori,
+    this.tanggalMulai = '',
+    this.intervalHari = 1,
+    this.jamPengingat = '20:00',
     required this.deskripsi,
     required this.catatanBidan,
     required this.tanggalIso,
@@ -227,6 +248,9 @@ class RekomendasiKBRecord {
     'alat_kb_id': alatKbId,
     'metode_kb': metodeKb,
     'kategori': kategori,
+    'tanggal_mulai': tanggalMulai,
+    'interval_hari': intervalHari,
+    'jam_pengingat': jamPengingat,
     'deskripsi': deskripsi,
     'catatan_bidan': catatanBidan,
     'tanggal_iso': tanggalIso,

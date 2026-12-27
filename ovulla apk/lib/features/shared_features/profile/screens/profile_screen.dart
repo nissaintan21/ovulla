@@ -10,6 +10,7 @@ import 'package:ovulla/features/shared_features/profile/screens/bantuan/masukan_
 import 'package:ovulla/features/shared_features/profile/screens/bantuan/pusat_bantuan_screen.dart';
 import 'package:ovulla/features/shared_features/profile/screens/bantuan/tentang_ovulla_screen.dart';
 import 'package:ovulla/features/shared_features/profile/screens/pengingat/pengingat_screen.dart';
+import 'package:ovulla/features/shared_features/profile/screens/siklus_riwayat/catatan_bidan_screen.dart';
 import 'package:ovulla/features/shared_features/profile/screens/siklus_riwayat/pengaturan_menstruasi_screen.dart';
 import 'package:ovulla/features/shared_features/profile/screens/siklus_riwayat/riwayat_screening_screen.dart';
 import 'package:ovulla/features/shared_features/profile/theme/profile_palette.dart';
@@ -121,6 +122,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 title: 'Riwayat screening',
                 icon: Icons.assignment_outlined,
                 onTap: () => _openPage(const RiwayatScreeningScreen()),
+              ),
+              ProfileMenuItem(
+                id: 'catatan_bidan',
+                title: 'Catatan bidan',
+                icon: Icons.medical_information_outlined,
+                onTap: () => _openPage(const CatatanBidanScreen()),
               ),
             ],
           ),

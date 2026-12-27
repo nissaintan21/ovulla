@@ -15,6 +15,7 @@ const menuItems = [
   { id: 'pertanyaan', label: 'Pertanyaan' },
   { id: 'mode', label: 'Mode' },
   { id: 'alat-kb', label: 'Alat (KB)' },
+  { id: 'artikel', label: 'Artikel' },
   { id: 'cerita', label: 'Cerita' },
   { id: 'fase', label: 'Fase' },
   { id: 'bidan', label: 'Bidan Mitra' },
